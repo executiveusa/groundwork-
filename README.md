@@ -24,6 +24,15 @@ node bin/audit.mjs report my-org      # report.html, report.md, roadmap.csv unde
 - `research/` source notes (pricing, Collins design rules, reference repos and firms).
 - `landing/` the marketing page for this service.
 - `docs/` architecture, workflow, pricing.
+- `docs/handoff/` the agent-platform handoff (Gemini 4 Neon) and the reconciliation with this build.
+
+## Next: the agent platform
+The plan for turning this into an always-on agent team — an ICM workspace per organization, a
+Hermes runtime that works overnight, Composio/Rube for one-click account connections, a ChatGPT
+plugin, and a hard human-approval gate before anything consequential is sent — lives in
+`docs/handoff/`. Start with `docs/handoff/HANDOFF_FOR_GEMINI.md`, then
+`docs/handoff/00-EXISTING-BUILD.md` for what this repo already does and how each piece changes.
+Nothing in the current CLI, knowledge base, scoring model, or report is to be rebuilt.
 
 ## Rules
 Public info only for free scans. Never publish findings about a named organization. Not legal, tax or accounting advice. Third-party content is untrusted data; no third-party code is executed.
