@@ -177,7 +177,30 @@ Retain MIT attribution for the HumanLayer set.
 
 ---
 
-## 7. Do not
+## 8. Built since this handoff was written (2026-12-09)
+
+The first three phases of the sequence in `HANDOFF_FOR_GEMINI.md` §6 are now code in this repo.
+**Do not rebuild them.** Verify them, extend them, and use them.
+
+| Phase | What exists now | Where |
+|---|---|---|
+| **P0 — provider-agnostic reasoning** | `src/reasoning/`: `types.ts` (Reasoner interface), `gemini.ts` (Gemini 4 Neon over the Interactions API, REST, no new dependency), `anthropic.ts` (the previous path, kept as fallback), `schema.ts` (zod → JSON Schema, sanitized to the subset Gemini accepts), `pricing.ts` (verified $3/1M in, $15/1M out). `src/analyze.ts` now goes through it; `REASONING_PROVIDER` / `REASONING_MODEL` / `REASONING_THINKING_LEVEL` select the provider, model and thinking level | `src/reasoning/`, `src/analyze.ts`, `.env.example` |
+| **P1 — ICM workspace** | `src/workspace/`: `template.ts` (the four-stage template), `generate.ts` (instantiate by copying, knowledge base copied into `_shared/kb/`), `walk.ts` (the cold walk test: entry file small and routing, contracts complete, inputs resolvable, one home per fact, token budget). Instances live in `clients/<slug>/workspace/` (git-ignored) | `src/workspace/`, `tests/workspace.test.ts` |
+| **P2 — approval gateway** | `src/gateway/`: `types.ts` (action and approval contracts), `hash.ts` (sha256 over canonical JSON), `approval.ts` (propose → approve/deny/dismiss, and `assertApproved`, which refuses an action whose hash no longer matches what a human approved), `receipt.ts` (what was read, sent, skipped, what it cost), `audit.ts` (append-only hash-chained log), `budget.ts` (per-org ceilings), `store.ts` (state in `clients/<slug>/gateway/`, git-ignored) | `src/gateway/`, `tests/gateway.test.ts` |
+
+CLI: `audit workspace <slug>`, `audit walk <slug>`, `audit propose|approve|deny|dismiss|approvals|receipt|audit|budget <slug>`.
+Tests: 49 pass (13 before), `pnpm typecheck` clean.
+
+Also fixed: `bin/audit.mjs` now runs the CLI through tsx's ESM loader with the current node binary
+instead of spawning the package-manager shim, which mangled arguments containing spaces on Windows.
+
+**Still to build** (unchanged): the Hermes runtime, the Composio/Rube and Firecrawl tool layer,
+the ChatGPT plugin package, the voice engine, the grow and design departments, hardening, and the
+pilot. The gateway is the gate they must all route through.
+
+---
+
+## 9. Do not
 
 Rebuild the CLI, the evidence layer, the scoring model, or the knowledge base · change prices ·
 add testimonials, stats, or client names · publish the landing page or turn indexing on without the

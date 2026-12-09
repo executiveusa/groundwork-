@@ -1,5 +1,6 @@
-import Anthropic from "@anthropic-ai/sdk"
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod"
+import { getReasoner } from "./reasoning/index.js"
+import { zodToJsonSchema } from "./reasoning/schema.js"
+import type { ThinkingLevel } from "./reasoning/types.js"
 
 import type { CrawlResult } from "./crawl.js"
 import type { PresenceStatus } from "./presence.js"
@@ -53,19 +54,31 @@ Produce the findings file for this organization. Compare site vs IRS record (nam
 
 const outputSchema = findingsFileSchema.omit({ slug: true, generatedAt: true })
 
-export async function analyze(i: AuditInputs, opts: { model?: string; apiKey?: string } = {}): Promise<FindingsFile> {
-  const client = new Anthropic({ apiKey: opts.apiKey ?? process.env.ANTHROPIC_API_KEY })
-  const stream = client.messages.stream({
-    model: opts.model ?? process.env.AUDIT_MODEL ?? "claude-opus-5-5",
-    max_tokens: 32000,
-    system: SYSTEM_PROMPT,
-    messages: [{ role: "user", content: buildUserPrompt(i) }],
-    output_config: { effort: "high", format: zodOutputFormat(outputSchema) },
-  } as Parameters<typeof client.messages.stream>[0])
-  const msg = await stream.finalMessage()
-  const block = msg.content.find((b) => b.type === "text")
-  if (!block || block.type !== "text") throw new Error(`No text in response (stop_reason=${msg.stop_reason})`)
-  if (msg.stop_reason === "max_tokens") throw new Error("Model output was cut off; rerun or reduce the crawl size.")
+// Runs the per-organization analysis through the provider-agnostic reasoning layer.
+// Default provider is Gemini 4 Neon (see src/reasoning/index.ts). The Anthropic path is kept as a
+// fallback so an existing setup keeps working.
+export async function analyze(
+  i: AuditInputs,
+  opts: { model?: string; apiKey?: string; provider?: string; thinkingLevel?: ThinkingLevel } = {},
+): Promise<FindingsFile> {
+  const reasoner = getReasoner({
+    provider: opts.provider,
+    model: opts.model,
+    apiKey: opts.apiKey,
+    thinkingLevel: opts.thinkingLevel,
+  })
 
-  return findingsFileSchema.parse({ ...(JSON.parse(block.text) as object), slug: i.profile.slug, generatedAt: new Date().toISOString() })
+  const result = await reasoner.complete({
+    systemInstruction: SYSTEM_PROMPT,
+    userPrompt: buildUserPrompt(i),
+    jsonSchema: zodToJsonSchema(outputSchema),
+    zodSchema: outputSchema,
+    maxOutputTokens: 32000,
+  })
+
+  if (!result.json || typeof result.json !== "object") {
+    throw new Error(`Reasoning provider returned no usable JSON (provider=${result.provider}, model=${result.model}).`)
+  }
+
+  return findingsFileSchema.parse({ ...(result.json as object), slug: i.profile.slug, generatedAt: new Date().toISOString() })
 }

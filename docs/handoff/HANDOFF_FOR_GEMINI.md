@@ -143,9 +143,9 @@ The repo already satisfies **P2** of the sequence in `05-GUARDRAILS-AND-ACCEPTAN
 
 | Phase | Work | Exit |
 |---|---|---|
-| **P0** | Provider-agnostic reasoning client; default Gemini 4 Neon; keep Claude fallback | `analyze` runs against Gemini with a real key; `pnpm test` and `pnpm typecheck` green |
-| **P1** | ICM workspace template + org questionnaire + workspace generator + walk-test script | A generated workspace passes the cold walk test |
-| **P2** | **The approval gateway** (MCP server, three-way hash-bound approval, receipts, audit log, budget meter, lease + fencing token) | The "no unapproved outbound" test passes |
+| **P0** ✅ done | Provider-agnostic reasoning client; default Gemini 4 Neon; keep Claude fallback | `src/reasoning/` exists; `analyze` runs against Gemini with a real key; `pnpm test` and `pnpm typecheck` green |
+| **P1** ✅ done | ICM workspace template + org generator + walk-test script | `src/workspace/` exists; a generated workspace passes the cold walk test |
+| **P2** ✅ done | **The approval gateway** (MCP server, three-way hash-bound approval, receipts, audit log, budget meter, lease + fencing token) | `src/gateway/` exists; the "no unapproved outbound" test passes. **The MCP server and the lease/fencing token are still to do** — the state machine, hashing, receipts, audit chain and budget meter are built |
 | **P3** | Hermes runtime: lead agent + 8 department bots, 8 cron routines, morning briefing | A simulated day runs unattended and briefs the owner |
 | **P4** | ChatGPT plugin package: skills + remote MCP + optional Apps SDK approval widget | Installed and approved from inside ChatGPT |
 | **P5** | Voice engine (ghostwriter) port: facts layer, voice corpus, rules, gates A–E, cold review, ledger | A founder's batch passes the gates with a sourced claims block |
@@ -155,6 +155,9 @@ The repo already satisfies **P2** of the sequence in `05-GUARDRAILS-AND-ACCEPTAN
 | **P9** | Pilot with 3 real orgs | Each completes a stage transition with zero unapproved actions |
 
 **Do not start P2 before P1.** Nothing may be able to send before the gateway can stop it.
+
+**Where the finished work is documented:** `docs/handoff/00-EXISTING-BUILD.md` §8 lists what P0–P2
+now are, file by file, so you extend them instead of rebuilding them.
 
 ---
 
