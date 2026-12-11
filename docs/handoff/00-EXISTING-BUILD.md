@@ -194,9 +194,31 @@ Tests: 49 pass (13 before), `pnpm typecheck` clean.
 Also fixed: `bin/audit.mjs` now runs the CLI through tsx's ESM loader with the current node binary
 instead of spawning the package-manager shim, which mangled arguments containing spaces on Windows.
 
-**Still to build** (unchanged): the Hermes runtime, the Composio/Rube and Firecrawl tool layer,
-the ChatGPT plugin package, the voice engine, the grow and design departments, hardening, and the
-pilot. The gateway is the gate they must all route through.
+### The Hermes runtime is installed (2026-12-10)
+
+A dedicated Hermes agent now exists on the owner's machine, in its own home
+(`%LOCALAPPDATA%\hermes-groundwork`) — its own config, memory, sessions, skills, cron store and
+state database, never shared with another Hermes agent.
+
+| Piece | State |
+|---|---|
+| Runtime | Hermes Agent `git.818cc18` (2026.9.24), source install, Python 3.14.9, own isolated home |
+| Model | Gemini 4 Neon on the native Gemini endpoint (`https://generativelanguage.googleapis.com/v1beta`), `agent.reasoning_effort: xhigh`; fallback chain Neon → Carbon |
+| Approvals | `mode: manual`, and `cron_mode` / `single_query_mode` / `unattended_mode` all `deny` — an overnight job may draft but cannot send |
+| Delegation | `max_concurrent_children: 3`, `max_spawn_depth: 1`, `subagent_auto_approve: false` |
+| Skills | The repo's six skills load as external skills and are enabled |
+| Tool layer | Firecrawl (`https://mcp.firecrawl.dev/v2/mcp`) and Rube/Composio (`https://rube.app/mcp`), both OAuth, Rube marked `trust: untrusted` so every call asks |
+| Project context | `AGENTS.md` at the repo root is the agent's context file |
+
+The reproducible version of all of that is `hermes/` in this repo: `config.yaml` (every setting,
+with the source in Hermes it was verified against), `SOUL.md`, `.env.example`, and `bootstrap.ps1`,
+which stands the whole agent up with one command.
+
+**What is still missing:** a Gemini API key. `hermes doctor` is green apart from that one line —
+without a key the agent installs and configures but cannot run a turn.
+
+**Still to build** (unchanged): the ChatGPT plugin package, the voice engine, the grow and design
+departments, hardening, and the pilot. The gateway is the gate they must all route through.
 
 ---
 
