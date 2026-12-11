@@ -1,11 +1,15 @@
 # Groundwork — dedicated Hermes agent configuration.
 #
 # This file is the whole "fresh Hermes agent just for this project" in one place.
-# It is a template: copy it to $HERMES_HOME/config.yaml (the Hermes home, not this
-# repo) and point ${GROUNDWORK_HOME} at the Groundwork checkout the agent works in.
+# It is the reference for what the agent is configured to do; `bootstrap.ps1`
+# applies every key below with `hermes config set`, so Hermes' own seeded
+# config.yaml keeps its schema version and full default set.
+#
+# ${GROUNDWORK_HOME} resolves to the Groundwork checkout the agent works in.
 #
 # Every key below was verified against the Hermes Agent source tree
-# (hermes_cli/config_defaults.py and apps/docs/content/en/), not guessed.
+# (hermes_cli/config_defaults.py, hermes_constants.py and
+# apps/docs/content/en/), not guessed.
 
 # --- Model -------------------------------------------------------------------
 # Gemini 4 Neon on Google's native endpoint. Hermes translates the agent's
@@ -29,13 +33,15 @@ agent:
   # default for this project because the expensive mistakes here are wrong
   # claims and unapproved sends, not slow drafts.
   reasoning_effort: xhigh
-  delegation:
-    max_concurrent_children: 3
-    max_spawn_depth: 1
-    # Never let a subagent approve its own work. Subagents propose; a human
-    # disposes. This is the same invariant the approval gateway enforces in
-    # src/gateway/approval.ts, enforced a second time at the runtime layer.
-    subagent_auto_approve: false
+
+# Delegation is a top-level section in Hermes' config, not a child of `agent`.
+delegation:
+  max_concurrent_children: 3
+  max_spawn_depth: 1
+  # Never let a subagent approve its own work. Subagents propose; a human
+  # disposes. This is the same invariant the approval gateway enforces in
+  # src/gateway/approval.ts, enforced a second time at the runtime layer.
+  subagent_auto_approve: false
 
 # AGENTS.md is the project context file. The dynamic cap already scales with
 # the 1M-token window; this pins a readable ceiling so a bloated AGENTS.md

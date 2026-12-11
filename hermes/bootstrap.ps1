@@ -4,8 +4,8 @@
 
 .DESCRIPTION
     Creates an isolated Hermes home, installs the Hermes runtime into it,
-    clones this repository as the agent's working checkout, and seeds the
-    agent's config.yaml, SOUL.md and .env from the templates in this folder.
+    clones this repository as the agent's working checkout, and applies the
+    Groundwork agent settings from hermes/config.yaml.
 
     Nothing in the repository is modified and no credential is written to it.
 
@@ -36,6 +36,7 @@ $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot = Split-Path -Parent $here
 $installDir = Join-Path $HermesHome "hermes-agent"
 $workspace = Join-Path $HermesHome "workspace\groundwork"
+$hermes = Join-Path $HermesHome "bin\hermes.exe"
 
 function Step([string]$msg) { Write-Host "==> $msg" -ForegroundColor Cyan }
 function Ok([string]$msg) { Write-Host "[ok] $msg" -ForegroundColor Green }
@@ -67,9 +68,9 @@ if (Test-Path (Join-Path $workspace ".git")) {
 }
 
 # 3. Agent identity ------------------------------------------------------------
-Step "Seeding the agent home"
-Copy-Item -LiteralPath (Join-Path $here "config.yaml") -Destination (Join-Path $HermesHome "config.yaml") -Force
+Step "Installing the Groundwork SOUL.md"
 Copy-Item -LiteralPath (Join-Path $here "SOUL.md") -Destination (Join-Path $HermesHome "SOUL.md") -Force
+
 $envFile = Join-Path $HermesHome ".env"
 if (-not (Test-Path $envFile)) {
     Copy-Item -LiteralPath (Join-Path $here ".env.example") -Destination $envFile -Force
@@ -83,14 +84,66 @@ if (-not (Test-Path $envFile)) {
 $env:GROUNDWORK_HOME = $workspace
 Ok "GROUNDWORK_HOME = $workspace"
 
-# 5. Verify --------------------------------------------------------------------
+# 5. Apply the agent settings --------------------------------------------------
+# Settings are applied with `hermes config set` rather than by overwriting
+# config.yaml: Hermes seeds config.yaml with a schema version and the full
+# default set, and replacing it wholesale loses both.
+Step "Applying the Groundwork agent settings"
+$skills = "[" + (($workspace -replace '\\', '/') + '/skills') + "]"
+$settings = @(
+    @{ key = "model.provider";                          value = "gemini" }
+    @{ key = "model.default";                           value = "gemini-4-neon" }
+    @{ key = "model.base_url";                          value = "https://generativelanguage.googleapis.com/v1beta" }
+    @{ key = "agent.reasoning_effort";                 value = "xhigh" }
+    @{ key = "delegation.max_concurrent_children";      value = "3" }
+    @{ key = "delegation.max_spawn_depth";              value = "1" }
+    @{ key = "delegation.subagent_auto_approve";        value = "false" }
+    @{ key = "context_file_max_chars";                  value = "20000" }
+    @{ key = "skills.external_dirs";                    value = $skills }
+    @{ key = "approvals.mode";                          value = "manual" }
+    @{ key = "approvals.cron_mode";                     value = "deny" }
+    @{ key = "approvals.single_query_mode";             value = "deny" }
+    @{ key = "approvals.unattended_mode";               value = "deny" }
+    @{ key = "fallback_providers";                      value = "[{provider: gemini, model: gemini-4-carbon}]" }
+    @{ key = "mcp_servers";                             value = @"
+firecrawl:
+  url: https://mcp.firecrawl.dev/v2/mcp
+  auth: oauth
+  enabled: true
+  timeout: 300
+  trust: full
+rube:
+  url: https://rube.app/mcp
+  auth: oauth
+  enabled: true
+  timeout: 300
+  trust: untrusted
+"@ }
+)
+foreach ($s in $settings) {
+    & $hermes config set $s.key $s.value | Out-Null
+    if ($LASTEXITCODE) { throw "hermes config set $($s.key) failed" }
+    Write-Host "    $($s.key) = $($s.value)"
+}
+
+# 6. A distinct command name --------------------------------------------------
+$alias = Join-Path $HermesHome "bin\hermes-groundwork.cmd"
+if (-not (Test-Path $alias)) {
+    @'
+@echo off
+rem Groundwork's dedicated Hermes agent. The launcher pins HERMES_HOME to this
+rem install's home, so this command always talks to the Groundwork agent.
+"%~dp0hermes.exe" %*
+'@ | Set-Content -Path $alias -Encoding ASCII
+    Ok "created $alias"
+}
+
+# 7. PATH + verify -------------------------------------------------------------
 $bin = Join-Path $HermesHome "bin"
-if (Test-Path $bin) {
-    $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
-    if ($userPath -notlike "*$bin*") {
-        [Environment]::SetEnvironmentVariable("Path", "$bin;$userPath", "User")
-        Ok "added $bin to your user PATH (new shells pick it up)"
-    }
+$userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+if ($userPath -notlike "*$bin*") {
+    [Environment]::SetEnvironmentVariable("Path", "$bin;$userPath", "User")
+    Ok "added $bin to your user PATH (new shells pick it up)"
 }
 
 Write-Host ""

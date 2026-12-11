@@ -17,13 +17,18 @@ powershell -ExecutionPolicy Bypass -File hermes/bootstrap.ps1
 2. Clones this repository into `$HermesHome/workspace/groundwork` (the checkout
    the agent actually works in; it is a separate clone from your development
    checkout).
-3. Copies `hermes/config.yaml` → `$HermesHome/config.yaml` and
-   `hermes/SOUL.md` → `$HermesHome/SOUL.md`.
+3. Copies `hermes/SOUL.md` → `$HermesHome/SOUL.md`.
 4. Writes `$HermesHome/.env` from `hermes/.env.example` if it does not exist.
    **Put your `GEMINI_API_KEY` in it.** Without a key the agent installs and
    configures fine but cannot run a turn.
-5. Sets `GROUNDWORK_HOME` (user-level) so `skills.external_dirs` in
-   `config.yaml` resolves.
+5. Applies every setting in `hermes/config.yaml` with `hermes config set`.
+   The file is the documented reference for what is set; the values are applied
+   key by key so Hermes' own seeded `config.yaml` keeps its schema version and
+   full default set.
+6. Sets `GROUNDWORK_HOME` (user-level) so `skills.external_dirs` resolves.
+7. Publishes a `hermes-groundwork` command next to `hermes` in `$HermesHome\bin`
+   — the launcher pins `HERMES_HOME`, so it always talks to the Groundwork
+   agent and never to another Hermes on the machine.
 
 ## What it deliberately does not do
 
@@ -40,7 +45,6 @@ $env:Path += ";$env:LOCALAPPDATA\hermes-groundwork\bin"   # new shells pick this
 hermes-groundwork doctor                                  # health check
 hermes-groundwork chat                                    # talk to the agent
 ```
-
 The agent reads `AGENTS.md` from the checkout it runs in, so the project rules —
 no unapproved consequential actions, no fabricated facts, no legal or tax
 assertions, no PII in logs — travel with the agent rather than living in a
