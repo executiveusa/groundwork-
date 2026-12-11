@@ -1,0 +1,91 @@
+# Groundwork — dedicated Hermes agent configuration.
+#
+# This file is the whole "fresh Hermes agent just for this project" in one place.
+# It is a template: copy it to $HERMES_HOME/config.yaml (the Hermes home, not this
+# repo) and point ${GROUNDWORK_HOME} at the Groundwork checkout the agent works in.
+#
+# Every key below was verified against the Hermes Agent source tree
+# (hermes_cli/config_defaults.py and apps/docs/content/en/), not guessed.
+
+# --- Model -------------------------------------------------------------------
+# Gemini 4 Neon on Google's native endpoint. Hermes translates the agent's
+# message/tool loop to Gemini's Interactions API directly (Gemini 3+), so no
+# OpenAI-compatibility shim is involved and thought signatures survive tool loops.
+model:
+  provider: gemini
+  default: gemini-4-neon
+  base_url: https://generativelanguage.googleapis.com/v1beta
+  api_mode: ''
+
+# A 24/7 runtime must not die on a transient outage. Same key, same credential,
+# one step down the ladder; `hermes fallback check` verifies the chain.
+fallback_providers:
+  - provider: gemini
+    model: gemini-4-carbon
+
+# --- Agent behaviour ---------------------------------------------------------
+agent:
+  # xhigh is the top thinking level Gemini 4 Neon supports. It is the right
+  # default for this project because the expensive mistakes here are wrong
+  # claims and unapproved sends, not slow drafts.
+  reasoning_effort: xhigh
+  delegation:
+    max_concurrent_children: 3
+    max_spawn_depth: 1
+    # Never let a subagent approve its own work. Subagents propose; a human
+    # disposes. This is the same invariant the approval gateway enforces in
+    # src/gateway/approval.ts, enforced a second time at the runtime layer.
+    subagent_auto_approve: false
+
+# AGENTS.md is the project context file. The dynamic cap already scales with
+# the 1M-token window; this pins a readable ceiling so a bloated AGENTS.md
+# fails loudly instead of silently eating the budget.
+context_file_max_chars: 20000
+
+# --- Skills ------------------------------------------------------------------
+# The six Groundwork skills live in the repo. Pointing external_dirs at them
+# means the agent loads the repo's skills instead of a second, drifting copy.
+skills:
+  external_dirs:
+    - ${GROUNDWORK_HOME}/skills
+
+# --- Approvals ---------------------------------------------------------------
+# The invariant: nothing consequential leaves the building without a human
+# approving the exact content of the action.
+#
+#   mode: manual          - every dangerous command asks, in an attended chat
+#   cron_mode: deny       - an overnight routine may NOT run a dangerous command
+#   single_query_mode: deny  - same for one-shot (-q) sessions
+#   unattended_mode: deny - same for webhook/API turns the agent starts itself
+#
+# The deny modes are what make overnight work safe: a scheduled job may draft,
+# analyse and write files, but a scheduled job cannot send.
+approvals:
+  mode: manual
+  timeout: 300
+  cron_mode: deny
+  single_query_mode: deny
+  unattended_mode: deny
+
+# --- Tool layer --------------------------------------------------------------
+# Two remote MCP servers. Both use OAuth, so connecting a real account is a
+# browser sign-in rather than a pasted secret.
+mcp_servers:
+  # Firecrawl: web search, scrape, crawl, parse. Read-only, so trust: full.
+  firecrawl:
+    url: https://mcp.firecrawl.dev/v2/mcp
+    auth: oauth
+    enabled: true
+    timeout: 300
+    trust: full
+
+  # Rube (Composio): 500+ app connections — Gmail, Google Workspace, HubSpot,
+  # Stripe, LinkedIn. These tools can SEND and SPEND, so the server is
+  # untrusted: every tool call asks for approval before it runs, regardless of
+  # what the server claims about the tool.
+  rube:
+    url: https://rube.app/mcp
+    auth: oauth
+    enabled: true
+    timeout: 300
+    trust: untrusted

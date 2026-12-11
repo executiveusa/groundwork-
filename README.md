@@ -40,6 +40,8 @@ Reasoning runs on Gemini 4 Neon by default (`REASONING_PROVIDER`, `REASONING_MOD
 - `landing/` the marketing page for this service.
 - `docs/` architecture, workflow, pricing.
 - `docs/handoff/` the agent-platform handoff (Gemini 4 Neon) and the reconciliation with this build.
+- `AGENTS.md` the project rules any agent reads on startup (approvals, evidence, no fabrication).
+- `hermes/` the dedicated Hermes agent: `config.yaml` (Gemini 4 Neon, OAuth MCP servers, deny-on-cron approvals), `SOUL.md`, and `bootstrap.ps1` — one command to stand it up.
 
 ## Next: the agent platform
 The plan for turning this into an always-on agent team — an ICM workspace per organization, a
