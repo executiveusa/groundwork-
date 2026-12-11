@@ -126,7 +126,18 @@ foreach ($s in $settings) {
     Write-Host "    $($s.key) = $($s.value)"
 }
 
-# 6. A distinct command name --------------------------------------------------
+# 6. A named project, so the agent's working directory is the repo --------------
+$projects = & $hermes project list 2>&1 | Out-String
+if ($projects -match "(?m)^groundwork\b") {
+    Ok "Hermes project 'groundwork' already exists"
+} else {
+    & $hermes project create groundwork $workspace | Out-Null
+    if ($LASTEXITCODE) { throw "hermes project create failed" }
+    Ok "created the Hermes project 'groundwork'"
+}
+& $hermes project use groundwork | Out-Null
+
+# 7. A distinct command name --------------------------------------------------
 $alias = Join-Path $HermesHome "bin\hermes-groundwork.cmd"
 if (-not (Test-Path $alias)) {
     @'
@@ -138,7 +149,7 @@ rem install's home, so this command always talks to the Groundwork agent.
     Ok "created $alias"
 }
 
-# 7. PATH + verify -------------------------------------------------------------
+# 8. PATH + verify -------------------------------------------------------------
 $bin = Join-Path $HermesHome "bin"
 $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
 if ($userPath -notlike "*$bin*") {

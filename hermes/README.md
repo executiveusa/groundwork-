@@ -26,7 +26,10 @@ powershell -ExecutionPolicy Bypass -File hermes/bootstrap.ps1
    key by key so Hermes' own seeded `config.yaml` keeps its schema version and
    full default set.
 6. Sets `GROUNDWORK_HOME` (user-level) so `skills.external_dirs` resolves.
-7. Publishes a `hermes-groundwork` command next to `hermes` in `$HermesHome\bin`
+7. Registers a named Hermes project `groundwork` pointing at the checkout and
+   makes it active, so the agent's working directory — and with it the
+   `AGENTS.md` it reads — is this repository.
+8. Publishes a `hermes-groundwork` command next to `hermes` in `$HermesHome\bin`
    — the launcher pins `HERMES_HOME`, so it always talks to the Groundwork
    agent and never to another Hermes on the machine.
 
