@@ -5,6 +5,24 @@ import { Command } from "commander"
 import { type AuditInputs, SYSTEM_PROMPT, analyze, buildUserPrompt } from "./analyze.js"
 import { brand } from "./brand.js"
 import { crawlSite } from "./crawl.js"
+import {
+  ApprovalError,
+  approvalCard,
+  appendAudit,
+  budgetStatus,
+  buildReceipt,
+  decide,
+  loadApprovals,
+  loadAudit,
+  loadBudget,
+  proposeAction,
+  renderReceipt,
+  saveApprovals,
+  saveBudget,
+  saveReceipt,
+  verifyChain,
+} from "./gateway/index.js"
+import { actionSchema } from "./gateway/types.js"
 import { applicableChecklist, loadChecklist, loadPresence } from "./kb.js"
 import { clientDir } from "./paths.js"
 import { checkPresence } from "./presence.js"
@@ -13,6 +31,7 @@ import { renderHtml, renderMarkdown, roadmapCsv } from "./report.js"
 import { type Profile, PROFILE_TAGS, findingsFileSchema, profileSchema } from "./schema.js"
 import { type SearchResult, firecrawlSearch, planQueries } from "./search.js"
 import { technicalChecks } from "./technical.js"
+import { createWorkspace, renderWalk, walkTest, workspaceDir } from "./workspace/index.js"
 
 const read = <T>(slug: string, file: string, fallback: T): T => {
   const p = path.join(clientDir(slug), file)
@@ -132,6 +151,150 @@ program.command("kb-check").description("validate the knowledge base").action(()
   const presence = loadPresence()
   console.log(`checklist: ${items.length} items, presence: ${presence.length} entries. OK`)
 })
+
+// ---- Workspace (ICM) ------------------------------------------------------------------------------
+// One folder per organization: numbered stages carry the sequence, plain markdown carries the
+// state, and a human can open any folder and see where the work stands.
+
+program
+  .command("workspace <slug>")
+  .description("create the ICM workspace for a client and run the cold walk test")
+  .option("--force", "overwrite an existing workspace")
+  .action((slug: string, o: { force?: boolean }) => {
+    const profile = profileOf(slug)
+    const { dir, files } = createWorkspace(
+      { slug, name: profile.name, url: profile.url, orgType: profile.orgType, stage: profile.stage, state: profile.state },
+      { force: o.force },
+    )
+    console.log(`Created ${dir} (${files.length} files).`)
+    console.log(renderWalk(walkTest(dir)))
+  })
+
+program
+  .command("walk <slug>")
+  .description("run the cold walk test on an existing workspace")
+  .action((slug: string) => {
+    const dir = workspaceDir(slug)
+    if (!fs.existsSync(dir)) throw new Error(`No workspace for ${slug}. Run "audit workspace ${slug}" first.`)
+    const result = walkTest(dir)
+    console.log(renderWalk(result))
+    if (!result.ok) process.exit(1)
+  })
+
+// ---- Gateway (approvals, receipts, budget) -------------------------------------------------------
+// Nothing that sends, spends, publishes, files or deletes runs without a human approval that is
+// bound to the exact content of the action.
+
+const listArg = (value: string) => value.split("|").map((s) => s.trim()).filter(Boolean)
+
+program
+  .command("propose <slug>")
+  .description("propose an action for approval and print the card a human answers")
+  .requiredOption("--kind <kind>", "send_email | post_social | publish_page | spend | file_registry | delete | schedule | other")
+  .requiredOption("--summary <text>", "one line describing what will happen")
+  .option("--account <account>", "which connected account acts")
+  .option("--to <list>", "recipients, pipe separated")
+  .option("--target <target>", "URL or record the action lands on")
+  .option("--body <text>", "the exact text that will be sent or published")
+  .option("--cost <usd>", "projected cost in USD", "0")
+  .option("--effect <list>", "side effects the user did not ask for, pipe separated")
+  .action((slug: string, o: { kind: string; summary: string; account?: string; to?: string; target?: string; body?: string; cost: string; effect?: string }) => {
+    const action = actionSchema.parse({
+      kind: o.kind,
+      summary: o.summary,
+      account: o.account,
+      recipients: o.to ? listArg(o.to) : [],
+      target: o.target,
+      body: o.body,
+      costUsd: Number(o.cost) || 0,
+      sideEffects: o.effect ? listArg(o.effect) : [],
+    })
+    const approval = proposeAction(action)
+    saveApprovals(slug, [...loadApprovals(slug), approval])
+    appendAudit(slug, { ts: approval.proposedAt, type: "proposed", actor: "agent", actionId: approval.id, actionHash: approval.hash, detail: { kind: action.kind, summary: action.summary } })
+    console.log(approvalCard(approval))
+  })
+
+const decideCommand = (name: string, decision: "approve" | "deny" | "dismiss") =>
+  program
+    .command(`${name} <slug> <id>`)
+    .description(`${name} a proposed action`)
+    .option("--by <who>", "who decided")
+    .option("--note <text>", "why")
+    .action((slug: string, id: string, o: { by?: string; note?: string }) => {
+      const approvals = loadApprovals(slug)
+      const index = approvals.findIndex((a) => a.id === id)
+      if (index < 0) throw new Error(`No approval with id ${id}.`)
+      try {
+        approvals[index] = decide(approvals[index] as never, decision, o)
+      } catch (e) {
+        if (e instanceof ApprovalError) throw new Error(e.message)
+        throw e
+      }
+      saveApprovals(slug, approvals)
+      appendAudit(slug, { ts: new Date().toISOString(), type: decision, actor: o.by ?? "owner", actionId: id, actionHash: approvals[index]?.hash, detail: { note: o.note ?? "" } })
+      console.log(`${id}: ${approvals[index]?.status}`)
+    })
+
+decideCommand("approve", "approve")
+decideCommand("deny", "deny")
+decideCommand("dismiss", "dismiss")
+
+program
+  .command("approvals <slug>")
+  .description("list proposed actions and their status")
+  .action((slug: string) => {
+    for (const a of loadApprovals(slug)) {
+      console.log(`${a.status.padEnd(10)} ${a.id.padEnd(18)} ${a.action.kind.padEnd(13)} ${a.action.summary}`)
+    }
+  })
+
+program
+  .command("receipt <slug> <id>")
+  .description("write a receipt for an executed action: what was read, sent, skipped and what it cost")
+  .option("--read <list>", "what the agent read", "")
+  .option("--sent <list>", "what the agent sent", "")
+  .option("--skipped <list>", "what the agent did not touch", "")
+  .action((slug: string, id: string, o: { read: string; sent: string; skipped: string }) => {
+    const approvals = loadApprovals(slug)
+    const approval = approvals.find((a) => a.id === id)
+    if (!approval) throw new Error(`No approval with id ${id}.`)
+    if (approval.status !== "approved" && approval.status !== "executed") {
+      throw new Error(`Action ${id} is ${approval.status}; it was never approved.`)
+    }
+    const receipt = buildReceipt({
+      approval,
+      read: listArg(o.read),
+      sent: listArg(o.sent),
+      skipped: listArg(o.skipped),
+    })
+    saveReceipt(slug, receipt)
+    const index = approvals.indexOf(approval)
+    approvals[index] = { ...approval, status: "executed", executedAt: receipt.createdAt, receiptId: receipt.id }
+    saveApprovals(slug, approvals)
+    appendAudit(slug, { ts: receipt.createdAt, type: "executed", actor: "agent", actionId: id, actionHash: approval.hash, detail: { receiptId: receipt.id, costUsd: receipt.costUsd } })
+    console.log(renderReceipt(receipt))
+  })
+
+program
+  .command("audit <slug>")
+  .description("show the append-only audit log and verify its hash chain")
+  .action((slug: string) => {
+    const log = loadAudit(slug)
+    for (const e of log) console.log(`${e.seq}\t${e.ts}\t${e.type}\t${e.actor}\t${e.actionId ?? ""}`)
+    const chain = verifyChain(log)
+    console.log(chain.ok ? "audit chain OK" : `audit chain BROKEN at seq ${chain.brokenAt}`)
+  })
+
+program
+  .command("budget <slug>")
+  .description("show spend against the organization's ceilings")
+  .action((slug: string) => {
+    const status = budgetStatus(loadBudget(slug))
+    console.log(`today   $${status.dayUsd.toFixed(2)} / $${status.budget.dailyUsd.toFixed(2)}   ${status.dayTokens} / ${status.budget.dailyTokens} tokens`)
+    console.log(`month   $${status.monthUsd.toFixed(2)} / $${status.budget.monthlyUsd.toFixed(2)}   ${status.monthTokens} / ${status.budget.monthlyTokens} tokens`)
+    if (status.over) console.log(`OVER CEILING: ${status.reasons.join("; ")}`)
+  })
 
 program.parseAsync().catch((e: Error) => {
   console.error(e.message)
