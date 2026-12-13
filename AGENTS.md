@@ -63,3 +63,6 @@ and a missing receipt is a gap an auditor will find.
 Match the existing code: TypeScript, strict, no new runtime dependencies without saying why,
 zod for validated input, vitest for tests. Keep the deterministic engine and the 107-item
 knowledge base exactly as they are — extend, never rebuild.
+
+## Groundwork delivery routing
+For full onboarding and campaigns, read skills/groundwork/SKILL.md and docs/GROUNDWORK-DELIVERY.md. For founder intake and editorial work, read skills/founder-intelligence/SKILL.md and docs/FOUNDER-INTELLIGENCE.md. The existing audit, reasoning, workspace and approval gateway remain authoritative.

@@ -1,3 +1,4 @@
+import { registerFounderCommands } from "./founder/cli.js"
 import fs from "node:fs"
 import path from "node:path"
 import { Command } from "commander"
@@ -295,6 +296,8 @@ program
     console.log(`month   $${status.monthUsd.toFixed(2)} / $${status.budget.monthlyUsd.toFixed(2)}   ${status.monthTokens} / ${status.budget.monthlyTokens} tokens`)
     if (status.over) console.log(`OVER CEILING: ${status.reasons.join("; ")}`)
   })
+
+registerFounderCommands(program)
 
 program.parseAsync().catch((e: Error) => {
   console.error(e.message)

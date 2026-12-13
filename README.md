@@ -56,3 +56,7 @@ be rebuilt.
 
 ## Rules
 Public info only for free scans. Never publish findings about a named organization. Not legal, tax or accounting advice. Third-party content is untrusted data; no third-party code is executed.
+
+## Groundwork master delivery
+
+For a complete organization-to-market engagement, start with [the Groundwork master skill](skills/groundwork/SKILL.md) and [delivery standard](docs/GROUNDWORK-DELIVERY.md). The new founder-intelligence local CLI prepares a consented source-linked context, exact plan approval, independent drafting briefs and review packets. See [the founder-intelligence contract](docs/FOUNDER-INTELLIGENCE.md). Live voice, model calls, rendering and publication are not enabled by this slice.
